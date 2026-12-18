@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { hasPlatformCredentials, submitGeneration } from "@/generation/actions";
+import { getConnections, submitGeneration } from "@/generation/actions";
 import { MissingCredentialsError } from "@/generation/credentials";
 import { MODELS, getModel } from "@/generation/catalog";
+import { isComfyModel } from "@/generation/comfyui/config";
+import { readWorkflow } from "@/generation/comfyui/workflow-store";
 import type { Surface } from "@/generation/catalog";
 import { assemblePlane } from "@/generation/plane";
 import type { GenerationStatus } from "@/generation/platform";
@@ -16,7 +18,7 @@ import { useSettings } from "@/generation/stores/settings";
 import { GRAIN_URI, artFor } from "./artwork";
 import { Composer } from "./composer";
 import { fileNameFor, saveFile } from "./download";
-import { KeyModal } from "./key-modal";
+import { KeyModal, type Connections } from "./key-modal";
 import {
   CROSS_VIEWS,
   countSetting,
@@ -154,6 +156,10 @@ function describeError(caught: unknown): string {
   if (caught instanceof MissingCredentialsError || message.includes("Missing platform key")) {
     return "Add your platform key to generate.";
   }
+  if (message.includes("Missing ComfyUI server")) {
+    return "Connect your ComfyUI server to generate locally.";
+  }
+  if (message.includes("ComfyUI")) return `Generation failed — ${message}`;
   return `Generation failed — ${message}. Try again; if it repeats, check the key in the sidebar.`;
 }
 
@@ -179,7 +185,14 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
      recent sheets on top, and a range extends from the last one touched. */
   const [selected, setSelected] = useState<string[]>([]);
   const [saving, setSaving] = useState<SaveProgress | null>(null);
-  const [keyConfigured, setKeyConfigured] = useState(false);
+  const [connections, setConnections] = useState<Connections>({
+    platform: false,
+    comfyui: false,
+    comfyuiUrl: "",
+    comfyuiCheckpoint: "",
+    comfyuiPinned: false,
+  });
+  const keyConfigured = connections.platform;
   const [keysOpen, setKeysOpen] = useState(false);
 
   const galleryRef = useRef<HTMLDivElement>(null);
@@ -221,9 +234,9 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
   }, [historyLoaded, history]);
 
   useEffect(() => {
-    void hasPlatformCredentials().then((ready) => {
-      setKeyConfigured(ready);
-      if (!ready) setKeysOpen(true);
+    void getConnections().then((next) => {
+      setConnections(next);
+      if (!next.platform && !next.comfyui) setKeysOpen(true);
     });
   }, []);
 
@@ -274,7 +287,7 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
       } catch (caught) {
         if (!alive.current) return;
         const message = describeError(caught);
-        if (message.includes("platform key")) setKeysOpen(true);
+        if (message.includes("platform key") || message.includes("Connect your ComfyUI")) setKeysOpen(true);
         setHistory((prev) => {
           const next = replaceRequest(prev, requestId, failedRows(requestId, expected, draft, message));
           void saveHistory(next);
@@ -324,12 +337,16 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
      its own skeletons and keeps its own watch, so the composer is free the
      moment the tiles appear and any number of runs can be in flight. */
   const generate = useCallback(async () => {
-    if (!keyConfigured) {
+    const plane = assemblePlane();
+    const local = isComfyModel(plane.model);
+    if (local ? !connections.comfyui : !keyConfigured) {
       setKeysOpen(true);
-      setError("Add your platform key to generate.");
+      setError(local ? "Connect your ComfyUI server to generate locally." : "Add your platform key to generate.");
       return;
     }
-    const plane = assemblePlane();
+    const entry0 = getModel(plane.model);
+    const extra =
+      plane.model.startsWith("comfyui-workflow-") ? { workflow: readWorkflow(entry0.surface) } : undefined;
     if (!plane.prompt.text.trim()) return;
 
     const entry = getModel(plane.model);
@@ -379,7 +396,7 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
 
     const runOne = async (slot: { skeletons: string[] }) => {
       try {
-        const queued = await submitGeneration(plane);
+        const queued = await submitGeneration(plane, extra);
         setHistory((prev) => {
           const next = [...runningRows(queued.requestId, slot.skeletons.length, draft), ...prev];
           void saveHistory(next);
@@ -390,7 +407,7 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
       } catch (caught) {
         if (!alive.current) return;
         const message = describeError(caught);
-        if (message.includes("platform key")) setKeysOpen(true);
+        if (message.includes("platform key") || message.includes("Connect your ComfyUI")) setKeysOpen(true);
         setError((prev) => prev ?? message);
       } finally {
         if (alive.current) {
@@ -400,7 +417,7 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
     };
 
     await Promise.all(slots.map(runOne));
-  }, [keyConfigured, resume]);
+  }, [connections.comfyui, keyConfigured, resume]);
 
   /* Reuse restores the whole plane the run was made from — model, its dials,
      then the words. A reuse that dropped the ratio and resolution would
@@ -628,7 +645,7 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
             view={view}
             onView={switchView}
             busy={busy}
-            keyConfigured={keyConfigured}
+            keyConfigured={keyConfigured || connections.comfyui}
             onKeys={openKeys}
           />
 
@@ -699,15 +716,16 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
         )}
         {keysOpen && (
           <KeyModal
-            configured={keyConfigured}
+            connections={connections}
+            surface={surface}
+            initialTab={isComfyModel(modelId) || !connections.platform ? "comfyui" : "platform"}
             onClose={() => setKeysOpen(false)}
-            onSaved={() => {
-              setKeyConfigured(true);
-              setKeysOpen(false);
-              setError(null);
-            }}
-            onCleared={() => {
-              setKeyConfigured(false);
+            onChanged={(next, done) => {
+              setConnections((prev) => ({ ...prev, ...next }));
+              if (done) {
+                setKeysOpen(false);
+                setError(null);
+              }
             }}
           />
         )}

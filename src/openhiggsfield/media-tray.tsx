@@ -85,7 +85,7 @@ export function useMediaTray(
     onError(null);
     setUploading(true);
     try {
-      const uploaded = await uploadMedia(file);
+      const uploaded = await uploadMedia(file, { local: model.id.startsWith("comfyui-") });
       /* The file outlives this run: it joins the shelf the picker offers, so a
          reference used once can be reached again without a second upload. */
       setStaged(uploaded.url);
