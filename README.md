@@ -147,8 +147,12 @@ values: `{{prompt}}`, `{{negative}}`, `{{seed}}`, `{{width}}`, `{{height}}`,
 `{{image}}`, `{{end_image}}`. A video workflow must end in a node that saves a
 video file (e.g. *Save Video* or *Video Combine*).
 
-No GPU at home? Run ComfyUI on a free notebook GPU (Colab / Kaggle) behind a
-tunnel and enter the tunnel's https address instead.
+No GPU at all, only a phone? Open
+[`colab/comfyui.ipynb`](https://colab.research.google.com/github/yomonmaliti12-png/open-higgsfield/blob/main/colab/comfyui.ipynb)
+in Google Colab, pick a T4 GPU runtime and press **Run all**. It runs ComfyUI
+(with SDXL) and the studio together on Colab's free GPU and prints a
+`trycloudflare.com` link to open on the phone. The link is public while the
+session lives, and everything is wiped when it ends, so download what you keep.
 
 > The studio's server fetches whatever ComfyUI address a visitor enters. On a
 > public deployment, set `COMFYUI_URL` so the address is fixed and visitors
