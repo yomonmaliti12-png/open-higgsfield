@@ -108,13 +108,59 @@ pnpm install
 pnpm dev            # http://localhost:3000
 ```
 
-Open the studio, press **Add key**, and paste your platform key as `id:secret`.
+Open the studio, press **Connect**, and either connect a ComfyUI server (free,
+local) or paste your platform key as `id:secret`.
+
+### Free and local with ComfyUI (from your phone too)
+
+Run [ComfyUI](https://github.com/comfyanonymous/ComfyUI) on any machine with a
+GPU, and the studio generates there for free — no key, no cloud store.
+
+1. Start ComfyUI on your computer: `python main.py` (it listens on
+   `http://127.0.0.1:8188`).
+2. Start the studio on the same computer so your phone can reach it:
+   `pnpm dev --hostname 0.0.0.0` (or `pnpm build && pnpm start -H 0.0.0.0`).
+3. On your phone, on the same Wi-Fi, open `http://<computer-ip>:3000`
+   (find the IP with `ipconfig` on Windows, `ipconfig getifaddr en0` on macOS,
+   `hostname -I` on Linux).
+4. Press **Connect → ComfyUI (local)**, keep `http://127.0.0.1:8188`, press
+   **Test**, pick a checkpoint, **Save**.
+
+The address is the one the studio's *server* uses, so ComfyUI never has to be
+exposed to the phone: results stream through `/api/comfyui/view`, and images you
+attach go straight into ComfyUI's input folder through `/api/comfyui/upload`.
+
+Three models appear in the picker:
+
+| Model | What it runs |
+| --- | --- |
+| **ComfyUI · Local image** | Built-in text-to-image graph for any SD 1.5 / SDXL checkpoint. Attach a reference to make it image-to-image (Denoise sets the strength). Steps, CFG, size, ratio and batch are on the rail. |
+| **ComfyUI · My image workflow** | Your own workflow (Flux, SD3, upscalers, ControlNet …). |
+| **ComfyUI · My video workflow** | Your own video workflow (Wan, LTX-Video, HunyuanVideo, AnimateDiff …). Start and end frames are passed in. |
+
+For your own workflows, in ComfyUI use **Workflow → Export (API)** and paste the
+file (or load the `.json`) in the ComfyUI panel, choosing Image or Video. A plain
+export works as is: the prompt goes into the text node wired to the sampler's
+`positive`, seeds are re-rolled each run, and attached images fill the
+`LoadImage` nodes. For exact control, put placeholders in the workflow's text
+values: `{{prompt}}`, `{{negative}}`, `{{seed}}`, `{{width}}`, `{{height}}`,
+`{{image}}`, `{{end_image}}`. A video workflow must end in a node that saves a
+video file (e.g. *Save Video* or *Video Combine*).
+
+No GPU at home? Run ComfyUI on a free notebook GPU (Colab / Kaggle) behind a
+tunnel and enter the tunnel's https address instead.
+
+> The studio's server fetches whatever ComfyUI address a visitor enters. On a
+> public deployment, set `COMFYUI_URL` so the address is fixed and visitors
+> cannot point your server elsewhere.
 
 ### Environment
 
 ```bash
 HF_API_BASE_URL=                      # generation API origin, server only
-OPEN_HIGGSFIELD_READ_WRITE_TOKEN=     # Vercel Blob read-write token
+OPEN_HIGGSFIELD_READ_WRITE_TOKEN=     # Vercel Blob read-write token (optional with ComfyUI)
+COMFYUI_URL=                          # optional: pin the ComfyUI server, e.g. http://127.0.0.1:8188
+COMFYUI_CHECKPOINT=                   # optional: default checkpoint for "Local image"
 ```
 
 ### Commands
