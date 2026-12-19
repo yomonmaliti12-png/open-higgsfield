@@ -236,6 +236,11 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
   useEffect(() => {
     void getConnections().then((next) => {
       setConnections(next);
+      /* ComfyUI alone: a platform model would only fail for want of a key,
+         so the studio opens on the one local model that needs no workflow. */
+      if (next.comfyui && !next.platform && !isComfyModel(useActive.getState().model)) {
+        useActive.getState().setModel("comfyui-image");
+      }
       if (!next.platform && !next.comfyui) setKeysOpen(true);
     });
   }, []);
@@ -327,10 +332,13 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
       setView(next);
       galleryRef.current?.scrollTo({ top: 0 });
       if (CROSS_VIEWS.has(next) || next === surface) return;
-      const first = MODELS.find((entry) => entry.surface === next);
+      const onlyLocal = connections.comfyui && !connections.platform;
+      const first = MODELS.find(
+        (entry) => entry.surface === next && (!onlyLocal || isComfyModel(entry.id)),
+      );
       if (first) setModel(first.id);
     },
-    [setModel, surface],
+    [connections.comfyui, connections.platform, setModel, surface],
   );
 
   /* Presses do not wait on each other. A press snapshots its own plane, opens
