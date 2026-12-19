@@ -135,6 +135,7 @@ Three models appear in the picker:
 | Model | What it runs |
 | --- | --- |
 | **ComfyUI · Local image** | Built-in text-to-image graph for any SD 1.5 / SDXL checkpoint. Attach a reference to make it image-to-image (Denoise sets the strength). Steps, CFG, size, ratio and batch are on the rail. |
+| **ComfyUI · Wan 2.1 video** | Built-in Wan 2.1 1.3B text-to-video (WebM, 16 fps, 2–5 s, 320p/480p). Needs `wan2.1_t2v_1.3B_fp16.safetensors` in `models/diffusion_models`, `umt5_xxl_fp8_e4m3fn_scaled.safetensors` in `models/text_encoders` and `wan_2.1_vae.safetensors` in `models/vae` (from `Comfy-Org/Wan_2.1_ComfyUI_repackaged`; the Colab notebook downloads them). Minutes per clip on a T4. |
 | **ComfyUI · My image workflow** | Your own workflow (Flux, SD3, upscalers, ControlNet …). |
 | **ComfyUI · My video workflow** | Your own video workflow (Wan, LTX-Video, HunyuanVideo, AnimateDiff …). Start and end frames are passed in. |
 

@@ -36,6 +36,7 @@ import { Viewer } from "./viewer";
 
 /* Long enough to read the bar and reach it; the drain line states the window. */
 const UNDO_MS = 6000;
+const COMFY_DEADLINE_MS = 45 * 60_000;
 
 export interface ActiveRun {
   /** Identifies the skeleton this run occupies, so a batch clears one tile at
@@ -271,9 +272,9 @@ export function OpenHiggsfieldApp({ fontClassName = "" }: { fontClassName?: stri
   const resume = useCallback(
     async (requestId: string, draft: RunDraft, expected: number) => {
       try {
-        const status = await watchRequest(requestId, {
-          deadline: draft.createdAt + POLL_DEADLINE_MS,
-        });
+        /* A free GPU can take many minutes over one local video clip. */
+        const limit = isComfyModel(draft.modelId) ? COMFY_DEADLINE_MS : POLL_DEADLINE_MS;
+        const status = await watchRequest(requestId, { deadline: draft.createdAt + limit });
         if (!alive.current) return;
         const records = terminalRows(requestId, draft, status);
         setHistory((prev) => {

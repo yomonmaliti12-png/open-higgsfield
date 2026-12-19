@@ -1,11 +1,22 @@
 import type { GenerationPlane, MediaRole } from "../catalog/types";
 import type { createComfyClient } from "./client";
 import { parseComfyViewPath, type ComfyConfig } from "./config";
-import { injectWorkflow, randomSeed, sizeFor, textToImageWorkflow, type Workflow } from "./workflows";
+import {
+  injectWorkflow,
+  randomSeed,
+  sizeFor,
+  textToImageWorkflow,
+  wanFrames,
+  wanSize,
+  wanTextToVideoWorkflow,
+  type Workflow,
+} from "./workflows";
 
 type Client = ReturnType<typeof createComfyClient>;
 
 const NEGATIVE = "blurry, low quality, deformed, watermark, text";
+const VIDEO_NEGATIVE =
+  "blurry, low quality, static, frozen frame, deformed, extra limbs, bad hands, watermark, subtitles, text, jpeg artifacts";
 const MAX_INPUT_BYTES = 50 * 1024 * 1024;
 
 /** Turn a studio plane into a ComfyUI graph, moving any attached image into
@@ -39,6 +50,18 @@ export async function toComfy(
       seed,
       image,
       denoise: Number(plane.settings.denoise) || 0.6,
+    });
+  }
+
+  if (plane.model === "comfyui-wan") {
+    const size = wanSize(String(plane.settings.resolution ?? "480p"), ratio);
+    return wanTextToVideoWorkflow({
+      prompt: plane.prompt.text,
+      negative: VIDEO_NEGATIVE,
+      ...size,
+      frames: wanFrames(Number(plane.settings.duration) || 3),
+      steps: Number(plane.settings.steps) || 20,
+      seed,
     });
   }
 

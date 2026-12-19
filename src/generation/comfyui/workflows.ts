@@ -227,3 +227,83 @@ export function sizeFor(ratio: string, base: number): { width: number; height: n
   const snap = (n: number) => Math.max(64, Math.round(n / 64) * 64);
   return { width: snap(width), height: snap(height) };
 }
+
+/* Wan 2.1 text-to-video 1.3B: the files the Colab notebook downloads, in the
+   ComfyUI folders they go to. Small enough for a free 16 GB T4. */
+export const WAN_FILES = {
+  unet: "wan2.1_t2v_1.3B_fp16.safetensors",
+  textEncoder: "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+  vae: "wan_2.1_vae.safetensors",
+};
+
+export const WAN_FPS = 16;
+
+const WAN_SIZES: Record<string, Record<string, [number, number]>> = {
+  "480p": { "16:9": [832, 480], "9:16": [480, 832], "1:1": [624, 624] },
+  "320p": { "16:9": [576, 320], "9:16": [320, 576], "1:1": [416, 416] },
+};
+
+export function wanSize(resolution: string, ratio: string): { width: number; height: number } {
+  const [width, height] = WAN_SIZES[resolution]?.[ratio] ?? WAN_SIZES["480p"]!["16:9"]!;
+  return { width, height };
+}
+
+/** Wan counts frames as 4n + 1; at 16 fps a second is 16 of them. */
+export function wanFrames(seconds: number): number {
+  return Math.max(1, Math.round((seconds * WAN_FPS) / 4)) * 4 + 1;
+}
+
+export function wanTextToVideoWorkflow(options: {
+  prompt: string;
+  negative: string;
+  width: number;
+  height: number;
+  frames: number;
+  steps: number;
+  seed: number;
+}): Workflow {
+  return {
+    "1": {
+      class_type: "UNETLoader",
+      inputs: { unet_name: WAN_FILES.unet, weight_dtype: "default" },
+    },
+    "2": {
+      class_type: "CLIPLoader",
+      inputs: { clip_name: WAN_FILES.textEncoder, type: "wan", device: "default" },
+    },
+    "3": { class_type: "VAELoader", inputs: { vae_name: WAN_FILES.vae } },
+    "4": { class_type: "CLIPTextEncode", inputs: { text: options.prompt, clip: ["2", 0] } },
+    "5": { class_type: "CLIPTextEncode", inputs: { text: options.negative, clip: ["2", 0] } },
+    "6": {
+      class_type: "EmptyHunyuanLatentVideo",
+      inputs: { width: options.width, height: options.height, length: options.frames, batch_size: 1 },
+    },
+    "7": { class_type: "ModelSamplingSD3", inputs: { shift: 8, model: ["1", 0] } },
+    "8": {
+      class_type: "KSampler",
+      inputs: {
+        seed: options.seed,
+        steps: options.steps,
+        cfg: 6,
+        sampler_name: "uni_pc",
+        scheduler: "simple",
+        denoise: 1,
+        model: ["7", 0],
+        positive: ["4", 0],
+        negative: ["5", 0],
+        latent_image: ["6", 0],
+      },
+    },
+    "9": { class_type: "VAEDecode", inputs: { samples: ["8", 0], vae: ["3", 0] } },
+    "10": {
+      class_type: "SaveWEBM",
+      inputs: {
+        images: ["9", 0],
+        filename_prefix: "OpenHiggsfield_wan",
+        codec: "vp9",
+        fps: WAN_FPS,
+        crf: 28,
+      },
+    },
+  };
+}

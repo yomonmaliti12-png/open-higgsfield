@@ -1,4 +1,4 @@
-import { comfyTextToImage, comfyWorkflowImage, comfyWorkflowVideo } from "./comfyui";
+import { comfyTextToImage, comfyWanVideo, comfyWorkflowImage, comfyWorkflowVideo } from "./comfyui";
 import { dop } from "./dop";
 import { flux2 } from "./flux-2";
 import { flux3 } from "./flux-3";
@@ -40,6 +40,7 @@ import { zImageTurbo } from "./z-image-turbo";
 export const MODELS: readonly ModelEntry[] = [
   comfyTextToImage,
   comfyWorkflowImage,
+  comfyWanVideo,
   comfyWorkflowVideo,
   soul2,
   soulCinema,

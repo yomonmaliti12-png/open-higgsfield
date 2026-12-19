@@ -45,3 +45,19 @@ export const comfyWorkflowVideo: ModelEntry = {
     size: { type: "enum", values: ["512", "768", "1024"], default: "768" },
   },
 };
+
+/** Wan 2.1 1.3B text-to-video, built in: no workflow to paste. The Colab
+    notebook downloads its files; elsewhere put them in ComfyUI's models
+    folders (see README). Slow on a free T4: minutes per clip. */
+export const comfyWanVideo: ModelEntry = {
+  id: "comfyui-wan",
+  surface: "video",
+  label: "ComfyUI · Wan 2.1 video",
+  roles: {},
+  settings: {
+    aspectRatio: { type: "enum", values: ["16:9", "9:16", "1:1"], default: "16:9" },
+    resolution: { type: "enum", values: ["320p", "480p"], default: "480p" },
+    duration: { type: "range", min: 2, max: 5, default: 3 },
+    steps: { type: "range", min: 10, max: 40, default: 20 },
+  },
+};
